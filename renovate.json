@@ -6,6 +6,8 @@
   "semanticCommitType": "build",
   "semanticCommitScope": "deps",
   "postUpdateOptions": ["gomodTidy"],
+  "osvVulnerabilityAlerts": true,
+  "lockFileMaintenance": { "enabled": true },
   "packageRules": [
     { "matchManagers": ["gomod"], "groupName": "go dependencies" },
     {
