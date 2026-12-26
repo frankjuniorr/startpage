@@ -29,10 +29,10 @@ func fakeHomepage(t *testing.T) *httptest.Server {
 		"/api/siteMonitor": `{"status":503}`,
 		"/api/services/proxy": `{"data":[{"type":"qemu","status":"running","template":0},
 			{"type":"qemu","status":"stopped","template":0},{"type":"qemu","status":"stopped","template":1},{"type":"node"}],"unread":2}`,
-		"/api/widgets/kubernetes": `{"cluster":{"cpu":{"percent":2.4},"memory":{"free":10868692000}},"nodes":[{"name":"indra","cpu":{"percent":2},"memory":{"free":1222764000}}]}`,
+		"/api/widgets/kubernetes": `{"cluster":{"cpu":{"percent":2.4},"memory":{"free":10868692000,"total":16145944000}},"nodes":[{"name":"indra","cpu":{"percent":2},"memory":{"free":1222764000,"total":4009816000}}]}`,
 		"/api/widgets": `[{"type":"glances","options":{"index":3,"label":"netuno","version":5}},
 			{"type":"openmeteo","options":{"index":4,"label":"Recife","latitude":-8,"longitude":-34}}]`,
-		"/api/widgets/glances":   `{"cpu":{"total":18},"mem":{"available":3130515456,"percent":23.8}}`,
+		"/api/widgets/glances":   `{"cpu":{"total":18},"mem":{"available":3130515456,"total":4106055680,"percent":23.8}}`,
 		"/api/widgets/openmeteo": `{"current_weather":{"temperature":27.2}}`,
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -77,7 +77,7 @@ func TestRefresh(t *testing.T) {
 	if got := s.Links["x"]; got.State != "" {
 		t.Errorf("unknown: %+v", got)
 	}
-	if len(s.Nodes) != 3 || s.Nodes[0] != (Node{"cluster", 2, "10 GiB livres"}) || s.Nodes[2] != (Node{"netuno", 18, "3 GiB livres"}) {
+	if len(s.Nodes) != 3 || s.Nodes[0] != (Node{"cluster", 2, "RAM livre: 10 de 15 GiB"}) || s.Nodes[2] != (Node{"netuno", 18, "RAM livre: 3 de 4 GiB"}) {
 		t.Errorf("nodes: %+v", s.Nodes)
 	}
 	if s.Weather != "27 °C em Recife" {

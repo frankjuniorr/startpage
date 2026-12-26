@@ -108,6 +108,7 @@ type Usage struct {
 	Name       string
 	CPUPercent float64
 	FreeBytes  float64
+	TotalBytes float64
 }
 
 // Kubernetes returns the cluster totals followed by each node.
@@ -117,7 +118,8 @@ func (c *Client) Kubernetes(ctx context.Context) ([]Usage, error) {
 			Percent float64 `json:"percent"`
 		} `json:"cpu"`
 		Memory struct {
-			Free float64 `json:"free"`
+			Free  float64 `json:"free"`
+			Total float64 `json:"total"`
 		} `json:"memory"`
 	}
 	var r struct {
@@ -132,10 +134,10 @@ func (c *Client) Kubernetes(ctx context.Context) ([]Usage, error) {
 	}
 	var out []Usage
 	if r.Cluster != nil {
-		out = append(out, Usage{"cluster", r.Cluster.CPU.Percent, r.Cluster.Memory.Free})
+		out = append(out, Usage{"cluster", r.Cluster.CPU.Percent, r.Cluster.Memory.Free, r.Cluster.Memory.Total})
 	}
 	for _, n := range r.Nodes {
-		out = append(out, Usage{n.Name, n.CPU.Percent, n.Memory.Free})
+		out = append(out, Usage{n.Name, n.CPU.Percent, n.Memory.Free, n.Memory.Total})
 	}
 	return out, nil
 }
@@ -164,6 +166,7 @@ type Host struct {
 	Mem *struct {
 		Available float64 `json:"available"`
 		Percent   float64 `json:"percent"`
+		Total     float64 `json:"total"`
 	} `json:"mem"`
 }
 
@@ -176,6 +179,7 @@ func (c *Client) Glances(ctx context.Context, w Widget) (Host, error) {
 		Mem *struct {
 			Available float64 `json:"available"`
 			Percent   float64 `json:"percent"`
+			Total     float64 `json:"total"`
 		} `json:"mem"`
 	}
 	q := url.Values{"index": {strconv.Itoa(w.Options.Index)}}

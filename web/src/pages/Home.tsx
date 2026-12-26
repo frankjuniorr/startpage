@@ -155,7 +155,7 @@ export function Home({ onAbout }: { onAbout: () => void }) {
               <div class="bar">
                 <i style={{ width: `${Math.min(node.cpu, 100)}%` }} />
               </div>
-              <p>{node.free}</p>
+              <p>{node.ram}</p>
             </div>
           ))}
         </section>
