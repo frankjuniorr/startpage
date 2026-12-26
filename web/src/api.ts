@@ -36,7 +36,7 @@ export interface Live {
   ready: boolean
   available: boolean
   weather: string
-  nodes: { name: string; cpu: number; free: string }[]
+  nodes: { name: string; cpu: number; ram: string }[]
   links: Record<string, Status>
 }
 

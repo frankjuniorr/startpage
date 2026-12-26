@@ -38,7 +38,7 @@ type Status struct {
 type Node struct {
 	Name string `json:"name"`
 	CPU  int    `json:"cpu"`
-	Free string `json:"free"`
+	RAM  string `json:"ram"`
 }
 
 // Snapshot is the answer of GET /api/live.
@@ -320,15 +320,15 @@ func (c *Collector) argocd(ctx context.Context, s homepage.Service, i int) (stri
 
 // machines fills the nodes and the weather.
 func (c *Collector) machines(ctx context.Context, snap *Snapshot) {
-	node := func(name string, cpu, free float64) {
-		snap.Nodes = append(snap.Nodes, Node{Name: name, CPU: int(math.Round(cpu)), Free: gib(free) + " livres"})
+	node := func(name string, cpu, free, total float64) {
+		snap.Nodes = append(snap.Nodes, Node{Name: name, CPU: int(math.Round(cpu)), RAM: fmt.Sprintf("RAM livre: %.0f de %.0f GiB", gib(free), gib(total))})
 	}
 	usage, err := c.src.Kubernetes(ctx)
 	if err != nil {
 		slog.Debug("live: kubernetes widget failed", "error", err)
 	}
 	for _, u := range usage {
-		node(u.Name, u.CPUPercent, u.FreeBytes)
+		node(u.Name, u.CPUPercent, u.FreeBytes, u.TotalBytes)
 	}
 	widgets, err := c.src.Widgets(ctx)
 	if err != nil {
@@ -339,7 +339,7 @@ func (c *Collector) machines(ctx context.Context, snap *Snapshot) {
 		switch w.Type {
 		case "glances":
 			if h, err := c.src.Glances(ctx, w); err == nil && h.Mem != nil {
-				node(w.Options.Label, h.CPU, h.Mem.Available)
+				node(w.Options.Label, h.CPU, h.Mem.Available, h.Mem.Total)
 			}
 		case "openmeteo":
 			if t, err := c.src.Temperature(ctx, w); err == nil {
@@ -349,4 +349,4 @@ func (c *Collector) machines(ctx context.Context, snap *Snapshot) {
 	}
 }
 
-func gib(b float64) string { return fmt.Sprintf("%.0f GiB", b/(1<<30)) }
+func gib(b float64) float64 { return b / (1 << 30) }
