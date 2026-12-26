@@ -1,0 +1,197 @@
+name: Release
+
+# Triggered by `just release X.Y.Z` (annotated tag vX.Y.Z pushed from main).
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false # never interrupt a half-published release
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  verify:
+    name: Verify tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Tag must point to a commit on main
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+      - id: v
+        name: Parse version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]] \
+            || { echo "::error::invalid semver tag: $TAG"; exit 1; }
+          echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          if [[ -n "${BASH_REMATCH[2]}" ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi >> "$GITHUB_OUTPUT"
+
+  # Build, Trivy gate, multi-arch push with SBOM and provenance, cosign and attestation:
+  # shared workflow from frankjuniorr/github-pipelines.
+  image:
+    name: Image (${{ matrix.component }})
+    needs: verify
+    strategy:
+      fail-fast: true
+      matrix:
+        component: [api, web]
+    permissions:
+      contents: read
+      packages: write # push to GHCR
+      id-token: write # keyless cosign signing + attestations
+      attestations: write # actions/attest-build-provenance
+    uses: frankjuniorr/github-pipelines/.github/workflows/docker-publish.yml@d8b8b0de2c76b3425b71c6e5712916a2fe853613 # v1.5.0
+    with:
+      image: ${{ github.repository_owner }}/startpage-${{ matrix.component }}
+      context: ${{ matrix.component }}
+      build-args: VERSION=${{ needs.verify.outputs.version }}
+      tags: |
+        type=semver,pattern={{version}}
+        type=semver,pattern={{major}}.{{minor}}
+        type=raw,value=latest,enable=${{ needs.verify.outputs.prerelease == 'false' }}
+      labels: |
+        org.opencontainers.image.title=startpage-${{ matrix.component }}
+        org.opencontainers.image.licenses=MIT
+
+  # Bumps the chart in the homelab repo, where Argo CD deploys from. The token is a fine-grained one,
+  # limited to that repository (contents and pull requests). Pre-releases are not deployed.
+  deploy:
+    name: Deploy to the cluster
+    needs: [verify, image]
+    if: needs.verify.outputs.prerelease == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    concurrency:
+      group: deploy-homelab
+      cancel-in-progress: false
+    steps:
+      - name: Bump the chart and merge
+        env:
+          GH_TOKEN: ${{ secrets.HOMELAB_DEPLOY_TOKEN }}
+          DEPLOY_REPO: ${{ github.repository_owner }}/homelab
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ -n "$GH_TOKEN" ]] || { echo "::warning::HOMELAB_DEPLOY_TOKEN is not set, nothing was deployed"; exit 0; }
+
+          gh auth setup-git
+          gh repo clone "$DEPLOY_REPO" deploy -- --depth 1
+          cd deploy
+
+          values=k8s/startpage/values.yaml
+          [[ -f "$values" ]] || { echo "::warning::the chart is not in the homelab repo yet"; exit 0; }
+          current="$(yq -r '.image.tag' "$values")"
+          if [[ "$(printf '%s\n%s\n' "$VERSION" "$current" | sort -V | tail -n1)" == "$current" ]]; then
+            echo "::notice::the chart is already at $current, nothing to deploy"
+            exit 0
+          fi
+          sed -i -E "s/^(  tag: )\"[^\"]*\"/\1\"$VERSION\"/" "$values"
+          [[ "$(yq -r '.image.tag' "$values")" == "$VERSION" ]] || { echo "::error::could not set image.tag"; exit 1; }
+          helm template startpage k8s/startpage --namespace startpage > /dev/null
+
+          branch="startpage/v$VERSION"
+          title="⬆️ chore(startpage): bump to $VERSION"
+          git switch -c "$branch"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -am "$title"
+          git push --force origin "$branch"
+          if [[ "$(gh pr list --head "$branch" --state open --json number --jq length)" == 0 ]]; then
+            gh pr create --base main --head "$branch" --title "$title" \
+              --body "Startpage $current → $VERSION: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION"
+          fi
+
+          if [[ "${current%%.*}" != "${VERSION%%.*}" ]]; then
+            echo "::warning::major version: review and merge the pull request by hand"
+            exit 0
+          fi
+          # GitHub may still be computing mergeability right after the pull request is opened.
+          for attempt in 1 2 3 4 5; do
+            gh pr merge "$branch" --squash --delete-branch && exit 0
+            sleep $((attempt * 5))
+          done
+          echo "::error::could not merge the pull request"
+          exit 1
+
+  image-notes:
+    name: Image notes
+    needs: [verify, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: read # read image digests from GHCR
+    outputs:
+      body: ${{ steps.notes.outputs.body }}
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Write the image table
+        id: notes
+        env:
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          owner="${OWNER,,}"
+          digest() { docker buildx imagetools inspect "${REGISTRY}/${owner}/startpage-$1:${VERSION}" --format '{{.Manifest.Digest}}'; }
+          DIGEST_API="$(digest api)"
+          DIGEST_WEB="$(digest web)"
+          {
+          echo "body<<NOTES_EOF"
+          cat <<NOTES
+          ## Images
+
+          | Image | Digest |
+          |---|---|
+          | \`ghcr.io/${owner}/startpage-api:${VERSION}\` | \`${DIGEST_API}\` |
+          | \`ghcr.io/${owner}/startpage-web:${VERSION}\` | \`${DIGEST_WEB}\` |
+
+          Platforms: \`linux/amd64\`, \`linux/arm64\`. Images are signed with cosign (keyless) and
+          ship an SBOM and SLSA provenance. Verify with:
+
+          \`\`\`sh
+          cosign verify ghcr.io/${owner}/startpage-web:${VERSION} \\
+            --certificate-identity-regexp '^https://github\\.com/${owner}/github-pipelines/\\.github/workflows/docker-publish\\.yml@' \\
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \\
+            --certificate-github-workflow-repository ${GH_REPO}
+          gh attestation verify oci://ghcr.io/${owner}/startpage-web:${VERSION} --repo ${GH_REPO} \\
+            --signer-workflow ${owner}/github-pipelines/.github/workflows/docker-publish.yml
+          \`\`\`
+          NOTES
+          echo "NOTES_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+  github-release:
+    needs: image-notes
+    permissions:
+      contents: write # create the release
+    uses: frankjuniorr/github-pipelines/.github/workflows/release.yml@83ab58939a01861643da052fc12be425e8800242 # v1.2.0
+    with:
+      extra-notes: ${{ needs.image-notes.outputs.body }}
+    secrets:
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }} # optional: AI summary
+
