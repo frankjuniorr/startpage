@@ -1,0 +1,147 @@
+name: CI
+
+on:
+  pull_request:
+    paths-ignore:
+      - "**/*.md"
+      - LICENSE
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - LICENSE
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOLANGCI_LINT_VERSION: v2.15.0
+  GOVULNCHECK_VERSION: v1.10.0
+  NODE_VERSION: "24"
+
+jobs:
+  go:
+    name: Go (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [api]
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      STARTPAGE_TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: ${{ matrix.module }}/go.mod
+          cache-dependency-path: ${{ matrix.module }}/go.sum
+      - name: go mod verify
+        run: go mod verify
+      - name: go vet
+        run: go vet ./...
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
+          working-directory: ${{ matrix.module }}
+          args: --config ../.golangci.yml
+      - name: go test
+        run: go test -race -cover -coverprofile=coverage.out ./...
+      - name: govulncheck
+        run: go run "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" ./...
+
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Lint (oxlint)
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: npm audit (runtime deps, high+)
+        run: npm audit --omit=dev --audit-level=high
+
+  # hadolint, actionlint, gitleaks and Trivy: shared workflows from frankjuniorr/github-pipelines
+  lint-meta:
+    name: Dockerfiles & workflows
+    permissions:
+      contents: read
+    uses: frankjuniorr/github-pipelines/.github/workflows/lint.yml@9a824760c0cfdcc3247c8ffc6c7009222b7611bc # v1.3.0
+    with:
+      hadolint-dockerfiles: api/Dockerfile web/Dockerfile
+      hadolint-config: .hadolint.yaml
+
+  security:
+    name: Security
+    permissions:
+      contents: read
+      security-events: write # SARIF upload
+    uses: frankjuniorr/github-pipelines/.github/workflows/security-scan.yml@9a824760c0cfdcc3247c8ffc6c7009222b7611bc # v1.3.0
+    with:
+      trivy-skip-dirs: web/node_modules,web/dist
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write # summary comment
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
+
+  image:
+    name: Image (${{ matrix.component }})
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [api, web]
+    permissions:
+      contents: read
+    uses: frankjuniorr/github-pipelines/.github/workflows/docker-publish.yml@d8b8b0de2c76b3425b71c6e5712916a2fe853613 # v1.5.0
+    with:
+      image: ${{ github.repository_owner }}/startpage-${{ matrix.component }}
+      context: ${{ matrix.component }}
+      build-args: VERSION=ci-${{ github.sha }}
+      push: false # build and Trivy gate only
