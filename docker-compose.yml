@@ -1,0 +1,24 @@
+# Local run of both images with a throwaway PostgreSQL: `just local`.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: local
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+  api:
+    build: ./api
+    environment:
+      STARTPAGE_DATABASE_URL: postgres://postgres:local@db:5432/postgres?sslmode=disable
+      STARTPAGE_HOMEPAGE_URL: ${STARTPAGE_HOMEPAGE_URL:-http://homepage.invalid}
+      STARTPAGE_HOMEPAGE_HOST: ${STARTPAGE_HOMEPAGE_HOST:-}
+    depends_on:
+      db:
+        condition: service_healthy
+  web:
+    build: ./web
+    ports:
+      - "127.0.0.1:${STARTPAGE_PORT:-8089}:8080"
+    depends_on: [api]
