@@ -7,6 +7,7 @@ export const SOURCES = [
   ['adguard', 'AdGuard Home'],
   ['glances', 'Glances'],
   ['argocd', 'Argo CD'],
+  ['freshrss', 'FreshRSS'],
 ] as const
 
 export interface Link {

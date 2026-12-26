@@ -33,7 +33,7 @@ type List struct {
 var Groups = []string{"Casa", "Cluster", "VPS", "Nuvem"}
 
 // Sources are the live data kinds a link may show.
-var Sources = []string{"", "proxmox", "homeassistant", "adguard", "glances", "argocd"}
+var Sources = []string{"", "proxmox", "homeassistant", "adguard", "glances", "argocd", "freshrss"}
 
 // MaxLinks bounds the size of a list.
 const MaxLinks = 200

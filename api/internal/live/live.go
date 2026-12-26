@@ -186,7 +186,7 @@ func match(l links.Link, services []homepage.Service) (homepage.Service, bool) {
 func (c *Collector) texts(ctx context.Context, list []links.Link, services []homepage.Service) map[string]string {
 	builders := map[string]func(context.Context, homepage.Service, int) (string, error){
 		"proxmox": c.proxmox, "homeassistant": c.homeAssistant, "adguard": c.adguard,
-		"glances": c.glancesText, "argocd": c.argocd,
+		"glances": c.glancesText, "argocd": c.argocd, "freshrss": c.freshRSS,
 	}
 	used := map[string]bool{}
 	for _, l := range list {
@@ -260,6 +260,19 @@ func (c *Collector) adguard(ctx context.Context, s homepage.Service, i int) (str
 		return "", err
 	}
 	return strconv.Itoa(r.Blocked) + " bloqueios", nil
+}
+
+func (c *Collector) freshRSS(ctx context.Context, s homepage.Service, i int) (string, error) {
+	var r struct {
+		Unread *int `json:"unread"`
+	}
+	if err := c.src.Proxy(ctx, s, i, "info", &r); err != nil || r.Unread == nil {
+		return "", err
+	}
+	if *r.Unread == 1 {
+		return "1 não lida", nil
+	}
+	return strconv.Itoa(*r.Unread) + " não lidas", nil
 }
 
 // glancesText uses the information widget: the card proxy of Glances is not mapped.

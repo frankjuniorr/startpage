@@ -23,11 +23,12 @@ func fakeHomepage(t *testing.T) *httptest.Server {
 	answers := map[string]string{
 		"/api/services": `[{"name":"Homelab","services":[
 			{"name":"Proxmox","href":"https://proxmox.example","ping":"10.0.0.1","widgets":[{"type":"proxmox","index":0}]},
-			{"name":"Wiki.js","href":"https://wiki.example","siteMonitor":"https://wiki.example/_live"}]}]`,
+			{"name":"Wiki.js","href":"https://wiki.example","siteMonitor":"https://wiki.example/_live"},
+			{"name":"FreshRSS","widgets":[{"type":"freshrss","index":0}]}]}]`,
 		"/api/ping":        `{"alive":true}`,
 		"/api/siteMonitor": `{"status":503}`,
 		"/api/services/proxy": `{"data":[{"type":"qemu","status":"running","template":0},
-			{"type":"qemu","status":"stopped","template":0},{"type":"qemu","status":"stopped","template":1},{"type":"node"}]}`,
+			{"type":"qemu","status":"stopped","template":0},{"type":"qemu","status":"stopped","template":1},{"type":"node"}],"unread":2}`,
 		"/api/widgets/kubernetes": `{"cluster":{"cpu":{"percent":2.4},"memory":{"free":10868692000}},"nodes":[{"name":"indra","cpu":{"percent":2},"memory":{"free":1222764000}}]}`,
 		"/api/widgets": `[{"type":"glances","options":{"index":3,"label":"netuno","version":5}},
 			{"type":"openmeteo","options":{"index":4,"label":"Recife","latitude":-8,"longitude":-34}}]`,
@@ -50,6 +51,7 @@ func TestRefresh(t *testing.T) {
 		{ID: "p", Name: "Proxmox", Source: "proxmox", Monitor: true},
 		{ID: "w", Name: "Documentação", URL: "https://wiki.example/", Monitor: true}, // matched by address
 		{ID: "x", Name: "Unknown", Monitor: true},
+		{ID: "f", Name: "FreshRSS", Source: "freshrss", Monitor: true},
 	}}
 	srv := fakeHomepage(t)
 	c := New(homepage.New(srv.URL, "homepage.example"), repo)
@@ -68,6 +70,9 @@ func TestRefresh(t *testing.T) {
 	}
 	if got := s.Links["w"]; got.State != "down" || got.DownMinutes != 12 {
 		t.Errorf("wiki: %+v", got)
+	}
+	if got := s.Links["f"]; got.State != "up" || got.Text != "2 não lidas" {
+		t.Errorf("freshrss: %+v", got)
 	}
 	if got := s.Links["x"]; got.State != "" {
 		t.Errorf("unknown: %+v", got)
