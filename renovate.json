@@ -1,37 +1,66 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", "docker:pinDigests", "helpers:pinGitHubActionDigests"],
-  "schedule": ["before 9am on monday"],
-  "semanticCommits": "enabled",
-  "semanticCommitType": "build",
-  "semanticCommitScope": "deps",
-  "postUpdateOptions": ["gomodTidy"],
-  "osvVulnerabilityAlerts": true,
-  "lockFileMaintenance": { "enabled": true },
+  "extends": [
+    "github>frankjuniorr/github-pipelines//renovate/app"
+  ],
+  "postUpdateOptions": [
+    "gomodTidy"
+  ],
   "packageRules": [
-    { "matchManagers": ["gomod"], "groupName": "go dependencies" },
     {
-      "matchManagers": ["npm"],
-      "matchDepTypes": ["dependencies"],
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchManagers": [
+        "gomod"
+      ],
+      "groupName": "go dependencies"
+    },
+    {
+      "matchManagers": [
+        "npm"
+      ],
+      "matchDepTypes": [
+        "dependencies"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
       "groupName": "npm production dependencies"
     },
     {
-      "matchManagers": ["npm"],
-      "matchDepTypes": ["devDependencies"],
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchManagers": [
+        "npm"
+      ],
+      "matchDepTypes": [
+        "devDependencies"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
       "groupName": "npm development dependencies"
     },
-    { "matchManagers": ["dockerfile"], "groupName": "base images", "semanticCommitScope": "docker" },
     {
-      "matchManagers": ["github-actions"],
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "groupName": "base images",
+      "semanticCommitScope": "docker"
+    },
+    {
+      "matchManagers": [
+        "github-actions"
+      ],
       "groupName": "actions",
       "semanticCommitType": "ci"
     },
     {
       "description": "Renovate leaves the go directive alone unless told to bump it",
-      "matchManagers": ["gomod"],
-      "matchDepTypes": ["golang"],
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepTypes": [
+        "golang"
+      ],
       "rangeStrategy": "bump"
     }
   ]

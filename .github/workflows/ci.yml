@@ -117,19 +117,13 @@ jobs:
     with:
       trivy-skip-dirs: web/node_modules,web/dist
 
-  dependency-review:
-    name: Dependency review
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  # Renovate config validation and dependency review (frankjuniorr/github-pipelines; not in a tag yet).
+  dependencies:
+    name: Dependencies
     permissions:
       contents: read
-      pull-requests: write # summary comment
-    steps:
-      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-        with:
-          fail-on-severity: high
-          comment-summary-in-pr: on-failure
+      pull-requests: write # summary comment of the dependency review
+    uses: frankjuniorr/github-pipelines/.github/workflows/dependencies.yml@94ca28d18d8e27cee425ba6b259792e2a524ee41 # main
 
   image:
     name: Image (${{ matrix.component }})
