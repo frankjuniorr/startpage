@@ -1,24 +1,48 @@
-Project Name
-===========
+# Startpage (home)
 
-<p align="left">
-  <a href="http://creativecommons.org/licenses/by-nc-sa/4.0/">
-    <img src="https://img.shields.io/badge/-CC_BY--SA_4.0-000000.svg?style=for-the-badge&logo=creative-commons&logoColor=white"/>
-  </a>
-</p>
+The browser start page of a homelab: clock, search, links by group with live status, and the load of
+each machine. It is a small front-end over a running [Homepage](https://gethomepage.dev) instance,
+which keeps the service credentials and widgets.
 
-  ## Description
+## How it works
 
-  ## Use
+| Piece | What it does |
+|---|---|
+| `web/` | Preact + TypeScript, served by nginx, which also proxies `/api` |
+| `api/` | Go. Keeps the links in PostgreSQL and collects live data from Homepage in the background |
 
-  ## Install
+The live data comes from Homepage's **internal, undocumented** HTTP API (checked with v2.11.0); every
+assumption about it lives in `api/internal/homepage`. Only a few derived fields reach the browser.
 
-----
+There is **no authentication**: anyone who can reach the page can edit the links. Run it only on a
+private network.
 
-  ### License:
+## API
 
-<p align="center">
-  <a rel="license" href="http://creativecommons.org/licenses/by-nc-sa/4.0/">
-    <img alt="Creative Commons License" style="border-width:0" src="https://i.creativecommons.org/l/by-nc-sa/4.0/88x31.png" />
-  </a>
-</p>
+| Route | |
+|---|---|
+| `GET /api/links` | `{revision, links}` |
+| `PUT /api/links` | replaces the list; a stale `revision` gets `409` |
+| `GET /api/live` | status, texts, machines and weather |
+| `GET /api/version`, `/healthz`, `/readyz` | |
+
+## Settings (API)
+
+| Variable | Default |
+|---|---|
+| `STARTPAGE_DATABASE_URL` | required |
+| `STARTPAGE_HOMEPAGE_URL` | `http://homepage.homepage.svc:3000` |
+| `STARTPAGE_HOMEPAGE_HOST` | `Host` header listed in `HOMEPAGE_ALLOWED_HOSTS` |
+| `STARTPAGE_SEED_FILE` | JSON with the initial links, loaded only into a new database |
+| `STARTPAGE_REFRESH` | `30s` |
+
+The web image takes `STARTPAGE_API_UPSTREAM` and `NGINX_RESOLVER`.
+
+## Development
+
+```bash
+just local     # both images and a throwaway PostgreSQL on http://localhost:8089
+just test      # set STARTPAGE_TEST_DATABASE_URL to include the database tests
+just lint
+just release X.Y.Z
+```
