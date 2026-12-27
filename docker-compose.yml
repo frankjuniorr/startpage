@@ -14,6 +14,9 @@ services:
       STARTPAGE_DATABASE_URL: postgres://postgres:local@db:5432/postgres?sslmode=disable
       STARTPAGE_HOMEPAGE_URL: ${STARTPAGE_HOMEPAGE_URL:-http://homepage.invalid}
       STARTPAGE_HOMEPAGE_HOST: ${STARTPAGE_HOMEPAGE_HOST:-}
+      STARTPAGE_HA_URL: ${STARTPAGE_HA_URL:-}
+      STARTPAGE_HA_TOKEN: ${STARTPAGE_HA_TOKEN:-}
+      STARTPAGE_HA_AGENT: ${STARTPAGE_HA_AGENT:-}
     depends_on:
       db:
         condition: service_healthy

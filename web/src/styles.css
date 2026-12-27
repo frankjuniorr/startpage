@@ -68,3 +68,17 @@ button:focus-visible,select:focus-visible{outline:2px solid #A9F26A;outline-offs
 dialog.dg{position:fixed;max-height:calc(100dvh - 40px);overflow:auto}
 dialog.dg::backdrop{background:rgba(4,10,8,.72)}
 .pg{min-height:100dvh}
+.bt.lk{display:inline-flex;align-items:center}
+.dash{width:min(1240px,100% - 96px);margin:0 auto;padding:140px 0 56px}
+.dash h1{margin:0 0 28px;font:400 clamp(32px,4vw,48px)/1.1 Michroma,'IBM Plex Sans',sans-serif;text-shadow:0 0 30px #07110D}
+.ds{margin-bottom:36px}.ds h2{margin:0 0 12px;font:400 15px/1.3 Michroma,'IBM Plex Sans',sans-serif;color:#D3FF85;text-shadow:0 0 8px #07110D}
+.sub{margin:0 0 10px;font-size:14px;color:#9DBFAC}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;align-items:stretch}
+.cd{min-width:0;padding:16px 18px;border:1px solid #1C4431;border-radius:16px;background:rgba(10,24,18,.9)}
+.cd h3{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 6px;font:500 16px/1.3 'IBM Plex Sans',sans-serif}.cd h3 span{font-size:14px;font-weight:400;color:#E9D27A}
+.cd ul{margin:0;padding:0;list-style:none}.cd li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:15px;color:#9DBFAC}.cd li b{font-weight:500;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cd li.on{color:#EDF5EA}.cd li.on b{color:#A9F26A}
+.md{margin-top:10px}.md p{display:flex;justify-content:space-between;gap:8px;margin:0;font-size:14px;color:#CDE9D7}.md b{font-weight:500;font-variant-numeric:tabular-nums}.md em{font-style:normal}.md small{font-size:13px;color:#9DBFAC}.md .bar{height:6px}.md .bar i{height:6px}
+.md.alto .bar i{background:#E9D27A}.md.alto b{color:#E9D27A}.md.crit .bar i{background:#FF7B69}.md.crit b{color:#FFB0A3}
+.casa .zen{grid-column:1/-1}.zen h3 .bt{flex:none}.zen .bt:disabled{opacity:.5;cursor:default}.fala{margin:8px 0;max-width:60em;font-size:18px;line-height:1.55}.zen .er{margin:8px 0 0}
+@media(max-width:900px){.dash{padding-top:124px}}
+@media(max-width:560px){.dash{width:calc(100% - 32px)}.grid{grid-template-columns:1fr}}

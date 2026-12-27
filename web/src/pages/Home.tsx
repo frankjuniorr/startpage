@@ -101,6 +101,9 @@ export function Home({ onAbout }: { onAbout: () => void }) {
               <span>{live.weather}</span>
             </p>
           )}
+          <a class="bt lk" href="#dashboard">
+            Dashboard
+          </a>
           <button type="button" class="bt inf" aria-label="Sobre a home" title="Sobre a home" onClick={onAbout}>
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
               <path d="M10 9v5M10 6v.01M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" />

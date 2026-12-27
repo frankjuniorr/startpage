@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/frankjuniorr/startpage/api/internal/dashboard"
 	"github.com/frankjuniorr/startpage/api/internal/links"
 	"github.com/frankjuniorr/startpage/api/internal/live"
 )
@@ -20,12 +21,19 @@ type Live interface {
 	Refresh(context.Context)
 }
 
+// Dashboard provides the data of the dashboard page.
+type Dashboard interface {
+	Data(context.Context) dashboard.Data
+	Summary(ctx context.Context, force bool) (dashboard.Summary, error)
+}
+
 // Server holds the dependencies of the handlers.
 type Server struct {
-	Repo    links.Repository
-	Live    Live
-	Ping    func(context.Context) error // database readiness
-	Version string
+	Repo      links.Repository
+	Live      Live
+	Dashboard Dashboard
+	Ping      func(context.Context) error // database readiness
+	Version   string
 }
 
 // Handler routes the API.
@@ -36,6 +44,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/links", s.getLinks)
 	mux.HandleFunc("PUT /api/links", s.putLinks)
 	mux.HandleFunc("GET /api/live", func(w http.ResponseWriter, _ *http.Request) { reply(w, http.StatusOK, s.Live.Snapshot()) })
+	mux.HandleFunc("GET /api/dashboard", func(w http.ResponseWriter, r *http.Request) { reply(w, http.StatusOK, s.Dashboard.Data(r.Context())) })
+	mux.HandleFunc("POST /api/dashboard/summary", s.postSummary)
 	mux.HandleFunc("GET /api/version", func(w http.ResponseWriter, _ *http.Request) {
 		reply(w, http.StatusOK, map[string]string{"version": s.Version})
 	})
@@ -90,6 +100,25 @@ func (s *Server) putLinks(w http.ResponseWriter, r *http.Request) {
 		s.Live.Refresh(ctx)
 	}()
 	reply(w, http.StatusOK, saved)
+}
+
+// postSummary may ask the house agent, which costs money: the dashboard rations it.
+func (s *Server) postSummary(w http.ResponseWriter, r *http.Request) {
+	// Same CORS guard as putLinks: other sites cannot spend the credits.
+	if t, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); t != "application/json" {
+		reply(w, http.StatusUnsupportedMediaType, map[string]string{"error": "envie application/json"})
+		return
+	}
+	sum, err := s.Dashboard.Summary(r.Context(), r.URL.Query().Get("force") == "true")
+	switch {
+	case errors.Is(err, dashboard.ErrNoHouse):
+		reply(w, http.StatusNotFound, map[string]string{"error": "Home Assistant não configurado."})
+	case err != nil:
+		slog.Warn("dashboard: summary failed", "error", err)
+		reply(w, http.StatusBadGateway, map[string]string{"error": "A IA da casa não respondeu."})
+	default:
+		reply(w, http.StatusOK, sum)
+	}
 }
 
 func fail(w http.ResponseWriter, err error) {
