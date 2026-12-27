@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4 - 2026-12-27
+
+### Features
+
+- add the Kestra icon and accept https icon addresses (#12) (8cc8e63)
+
 ## 0.1.3 - 2026-12-27
 
 ### Build and CI
