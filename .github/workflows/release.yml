@@ -46,7 +46,7 @@ jobs:
           echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
           if [[ -n "${BASH_REMATCH[2]}" ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi >> "$GITHUB_OUTPUT"
 
-  # Build, Trivy gate, multi-arch push with SBOM and provenance, cosign and attestation:
+  # Build, Trivy gate, push with SBOM and provenance, cosign and attestation:
   # shared workflow from frankjuniorr/github-pipelines.
   image:
     name: Image (${{ matrix.component }})
@@ -62,6 +62,7 @@ jobs:
       attestations: write # actions/attest-build-provenance
     uses: frankjuniorr/github-pipelines/.github/workflows/docker-publish.yml@d8b8b0de2c76b3425b71c6e5712916a2fe853613 # v1.5.0
     with:
+      platforms: linux/amd64
       image: ${{ github.repository_owner }}/startpage-${{ matrix.component }}
       context: ${{ matrix.component }}
       build-args: VERSION=${{ needs.verify.outputs.version }}
@@ -123,7 +124,7 @@ jobs:
           | \`ghcr.io/${owner}/startpage-api:${VERSION}\` | \`${DIGEST_API}\` |
           | \`ghcr.io/${owner}/startpage-web:${VERSION}\` | \`${DIGEST_WEB}\` |
 
-          Platforms: \`linux/amd64\`, \`linux/arm64\`. Images are signed with cosign (keyless) and
+          Platforms: \`linux/amd64\`. Images are signed with cosign (keyless) and
           ship an SBOM and SLSA provenance. Verify with:
 
           \`\`\`sh
