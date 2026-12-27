@@ -20,7 +20,7 @@ type Link struct {
 	Desc    string `json:"desc"`
 	Source  string `json:"source"` // live data shown under the name, see Sources
 	Monitor bool   `json:"monitor"`
-	Icon    string `json:"icon"` // name of a bundled icon; empty draws the initial
+	Icon    string `json:"icon"` // bundled icon name or https address; empty draws the initial
 }
 
 // List is the whole set of links plus a revision used to detect concurrent edits.
