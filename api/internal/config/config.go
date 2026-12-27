@@ -15,6 +15,9 @@ type Config struct {
 	HomepageHost string        // Host header accepted by HOMEPAGE_ALLOWED_HOSTS
 	SeedFile     string        // optional JSON with the initial links
 	Refresh      time.Duration // how often the live data is collected
+	HAURL        string        // optional Home Assistant, for the dashboard
+	HAToken      string        // long-lived access token
+	HAAgent      string        // conversation entity asked about the house
 }
 
 // Load builds the configuration from environment variables.
@@ -25,6 +28,9 @@ func Load() (Config, error) {
 		HomepageURL:  env("STARTPAGE_HOMEPAGE_URL", "http://homepage.homepage.svc:3000"),
 		HomepageHost: os.Getenv("STARTPAGE_HOMEPAGE_HOST"),
 		SeedFile:     os.Getenv("STARTPAGE_SEED_FILE"),
+		HAURL:        os.Getenv("STARTPAGE_HA_URL"),
+		HAToken:      os.Getenv("STARTPAGE_HA_TOKEN"),
+		HAAgent:      os.Getenv("STARTPAGE_HA_AGENT"),
 	}
 	d, err := time.ParseDuration(env("STARTPAGE_REFRESH", "30s"))
 	if err != nil || d < time.Second {

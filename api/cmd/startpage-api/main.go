@@ -14,6 +14,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/frankjuniorr/startpage/api/internal/config"
+	"github.com/frankjuniorr/startpage/api/internal/dashboard"
+	"github.com/frankjuniorr/startpage/api/internal/homeassistant"
 	"github.com/frankjuniorr/startpage/api/internal/homepage"
 	"github.com/frankjuniorr/startpage/api/internal/links"
 	"github.com/frankjuniorr/startpage/api/internal/live"
@@ -49,10 +51,15 @@ func run() error {
 	if err := links.Seed(ctx, repo, cfg.SeedFile); err != nil {
 		return err
 	}
-	collector := live.New(homepage.New(cfg.HomepageURL, cfg.HomepageHost), repo)
+	page := homepage.New(cfg.HomepageURL, cfg.HomepageHost)
+	var house dashboard.House
+	if cfg.HAURL != "" && cfg.HAToken != "" {
+		house = homeassistant.New(cfg.HAURL, cfg.HAToken, cfg.HAAgent)
+	}
+	collector := live.New(page, repo)
 	go collector.Run(ctx, cfg.Refresh)
 
-	app := &server.Server{Repo: repo, Live: collector, Ping: pool.Ping, Version: version}
+	app := &server.Server{Repo: repo, Live: collector, Dashboard: dashboard.New(page, house), Ping: pool.Ping, Version: version}
 	srv := &http.Server{Addr: cfg.Addr, Handler: app.Handler(), ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute}
 	go func() {

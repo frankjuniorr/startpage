@@ -56,3 +56,40 @@ export const putLinks = (list: LinkList) =>
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(list),
   })
+
+export interface Usage {
+  used: number
+  total: number
+}
+
+export interface Machine {
+  name: string
+  running: boolean
+  cpu: number
+  cores?: number
+  memory: Usage
+  disk?: Usage
+  uptime?: number
+}
+
+export interface Item {
+  name: string
+  on: boolean
+  detail?: string
+}
+
+export interface Dashboard {
+  hosts: Machine[]
+  vms: Machine[]
+  storages: (Usage & { name: string })[]
+  cluster: Machine[]
+  others: Machine[]
+  home: { people: Item[]; lights: Item[]; playing: Item[] } | null
+}
+
+export const getDashboard = () => call<Dashboard>('/api/dashboard')
+export const askSummary = (force: boolean) =>
+  call<{ text: string; at: string }>(`/api/dashboard/summary?force=${force}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  })
