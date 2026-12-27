@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 - 2026-12-27
+
+### Features
+
+- add a homelab dashboard with machine resources and house state (#13) (81f0550)
+
 ## 0.1.4 - 2026-12-27
 
 ### Features
