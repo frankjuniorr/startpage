@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.3 - 2026-12-27
+
+### Build and CI
+
+- pin deploy-homelab to v1.6.0 (#10) (d98ea5c)
+
+### Chores
+
+- **web:** update the Acervo icon to its new mark (#11) (4ea51c1)
+
 ## 0.1.2 - 2026-12-26
 
 ### Features
